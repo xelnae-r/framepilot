@@ -38,6 +38,35 @@ Durchschnitt der langsamsten 1 % der Frames in der Farm:
 
 **Zur Einordnung:** Die Farm ist ein absichtlich extremer Test mit 300 Kühen auf 9 Blöcken, 600 Items, 410 Truhen und Dauerpartikeln. In echten Farmen fällt der Gewinn kleiner aus, in normaler Landschaft gibt es praktisch keinen.
 
+<details>
+<summary>Schnelltest der extremen Farm in allen Versionen</summary>
+
+Diese Werte stammen aus dem Funktionstest mit nur 1 s je Phase, während der PC nebenbei benutzt wurde. Sie zeigen, dass die Mod in jeder Version wirkt. Für Vergleiche zwischen den Versionen sind sie zu ungenau.
+
+| Minecraft | Ohne Sodium (ohne → mit FramePilot) | Mit Sodium (ohne → mit FramePilot) |
+|---|---:|---:|
+| 1.21 | 35 → 110 FPS | 27 → 76 FPS |
+| 1.21.1 | 22 → 78 FPS | 31 → 87 FPS |
+| 1.21.2 | 48 → 157 FPS | 43 → 123 FPS |
+| 1.21.3 | 13 → 53 FPS | 16 → 59 FPS |
+| 1.21.4 | 17 → 71 FPS | 34 → 100 FPS |
+| 1.21.5 | 8 → 44 FPS | 13 → 50 FPS |
+| 1.21.6 | 27 → 75 FPS | 18 → 52 FPS |
+| 1.21.7 | 23 → 66 FPS | 24 → 70 FPS |
+| 1.21.8 | 22 → 68 FPS | 25 → 66 FPS |
+| 1.21.9 | 26 → 106 FPS | 36 → 127 FPS |
+| 1.21.10 | 40 → 128 FPS | 52 → 132 FPS |
+| 1.21.11 | 11 → 60 FPS | 27 → 67 FPS |
+| 26.1 | 44 → 128 FPS | 92 → 230 FPS |
+| 26.1.1 | 39 → 103 FPS | 48 → 124 FPS |
+| 26.1.2 | 28 → 78 FPS | 58 → 140 FPS |
+| 26.2 | 32 → 86 FPS | 46 → 118 FPS |
+| 26.3 | 27 → 88 FPS | 66 → 189 FPS |
+| 26.4 | 33 → 86 FPS | 95 → 286 FPS |
+| 26.4.1 | 70 → 208 FPS | 72 → 191 FPS |
+
+</details>
+
 | Ohne FramePilot | Mit FramePilot |
 |---|---|
 | ![Farm ohne FramePilot](docs/farm-ohne-framepilot.png) | ![Farm mit FramePilot](docs/farm-mit-framepilot.png) |
@@ -64,7 +93,7 @@ Das rechte Bild zeigt die stärkste Stufe der Automatik.
 | 26.3 | `framepilot-0.2.0-mc26.3.jar` |
 | 26.4, 26.4.1 | `framepilot-0.2.0-mc26.4-26.4.1.jar` |
 
-Alle Versionen lassen sich bauen. Der Test im echten Spiel läuft noch, das Release 0.2.0 folgt danach. Bis dahin gibt es die Version 0.1.0 für Minecraft 26.4.1.
+Jede dieser Versionen hat den Selbsttest im echten Spiel bestanden, einmal ohne und einmal mit Sodium.
 
 ## Bedienung
 

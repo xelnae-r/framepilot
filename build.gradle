@@ -44,6 +44,12 @@ subprojects { sub ->
 	def obfuscated = v.mc.startsWith('1.')
 	def javaVersion = obfuscated ? 21 : 25
 	def loader = obfuscated ? '0.18.4' : '0.20.1'
+	// Minecraft unpacks libraries into the game folder, which breaks on Windows if the path gets too long.
+	def runRoot = project.findProperty('runRoot')
+	def runFolder = project.hasProperty('sodium') ? 'run-sodium' : 'run'
+	if (runRoot != null) {
+		runFolder = projectDir.toPath().relativize(file(runRoot).toPath().resolve("$v.mc-$runFolder")).toString()
+	}
 	def mod = { String configuration -> obfuscated ? 'mod' + configuration.capitalize() : configuration }
 
 	apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
@@ -96,7 +102,7 @@ subprojects { sub ->
 				client()
 				name 'Selftest'
 				source sourceSets.selftest
-				runDir project.hasProperty('sodium') ? 'run-sodium' : 'run'
+				runDir runFolder
 				vmArg '-Xmx2G'
 				vmArg "-Dframepilot.quick=${project.hasProperty('quick')}"
 			}
@@ -135,7 +141,7 @@ subprojects { sub ->
 	// The first game launch would otherwise wait at the accessibility dialog.
 	tasks.matching { it.name == 'runSelftest' }.configureEach {
 		doFirst {
-			def options = file((project.hasProperty('sodium') ? 'run-sodium' : 'run') + '/options.txt')
+			def options = file("$runFolder/options.txt")
 			options.parentFile.mkdirs()
 			options.text = 'onboardAccessibility:false\npauseOnLostFocus:false\n'
 		}

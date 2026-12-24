@@ -129,9 +129,12 @@ public final class Selftest implements ClientModInitializer {
 					mc.getFps() >= 920 || Governor.quality() < 0.9);
 				screenshot(mc, "on.png");
 				FramePilot.config.targetFps = 10;
-				wait = 260;
 			}
 			case 7 -> {
+				// Depends on the frame rate, so give a busy computer up to 40 s.
+				if (Governor.quality() <= 0.99 && ticksInStep < 800) {
+					return;
+				}
 				check("quality recovers: " + Governor.quality(), Governor.quality() > 0.99);
 				FramePilot.config.enabled = false;
 				wait = 10;

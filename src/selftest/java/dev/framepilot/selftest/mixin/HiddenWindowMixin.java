@@ -27,6 +27,12 @@ abstract class HiddenWindowMixin {
 	private long framepilot$hide(long flags) {
 		return flags | SDL_WINDOW_HIDDEN;
 	}
+	//#elif >=26.1
+	//$$ @WrapOperation(method = "createGlfwWindow", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
+	//$$ private static long framepilot$hide(int width, int height, CharSequence title, long monitor, long share, Operation<Long> original) {
+	//$$ 	GLFW.glfwWindowHint(GLFW.GLFW_VISIBLE, GLFW.GLFW_FALSE);
+	//$$ 	return original.call(width, height, title, monitor, share);
+	//$$ }
 	//#else
 	//$$ @WrapOperation(method = "*", at = @At(value = "INVOKE", target = "Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J"))
 	//$$ private long framepilot$hide(int width, int height, CharSequence title, long monitor, long share, Operation<Long> original) {
