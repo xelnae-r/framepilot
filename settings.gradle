@@ -9,5 +9,18 @@ pluginManagement {
 	}
 }
 
-// Should match your modid
 rootProject.name = 'framepilot'
+
+// One subproject per Minecraft version; -Pmc=1.21.8,26.4.1 limits the build to some of them.
+def wanted = providers.gradleProperty('mc').orNull?.split(',')
+gradle.ext.versions = [:]
+file('versions.txt').readLines().findAll { it && !it.startsWith('#') }.each {
+	def (mc, api, sodium, range) = it.split('\\|')*.trim()
+	if (wanted == null || mc in wanted) {
+		def dir = file("versions/$mc")
+		dir.mkdirs()
+		include "mc$mc"
+		project(":mc$mc").projectDir = dir
+		gradle.ext.versions["mc$mc".toString()] = [mc: mc, api: api, sodium: sodium, range: range]
+	}
+}

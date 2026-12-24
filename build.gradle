@@ -1,102 +1,153 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-	id 'maven-publish'
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 }
 
-repositories {
-	exclusiveContent {
-		forRepository { maven { url = "https://api.modrinth.com/maven" } }
-		filter { includeGroup "maven.modrinth" }
+/** 1.21.9 -> 12109, 26.4 -> 260400 */
+def number = { String version ->
+	def parts = version.tokenize('.')*.toInteger() + [0, 0]
+	parts[0] * 10000 + parts[1] * 100 + parts[2]
+}
+
+/**
+ * Keeps the lines meant for one Minecraft version:
+ *   //#if >=1.21.9   //#elif >=1.21.2   //#else   //#endif
+ * Code for older versions is commented out with "//$$ " so the sources stay valid for the newest one.
+ */
+def preprocess = { String text, int mc, String name ->
+	def matches = { String condition ->
+		def m = condition =~ /^(>=|<)([\d.]+)$/
+		if (!m) throw new GradleException("Bad condition '$condition' in $name")
+		m[0][1] == '>=' ? mc >= number(m[0][2]) : mc < number(m[0][2])
 	}
-}
-
-sourceSets {
-	// Automatischer Test im echten Spiel, landet nicht in der fertigen Jar.
-	selftest {
-		compileClasspath += main.compileClasspath + main.output
-		runtimeClasspath += main.runtimeClasspath + main.output
-	}
-}
-
-loom {
-	mods {
-		"framepilot" {
-			sourceSet sourceSets.main
+	def out = []
+	boolean inside = false, active = true, done = false
+	text.eachLine { line ->
+		def m = line =~ /^\s*\/\/#(if|elif|else|endif)\s*(\S*)$/
+		if (!m) {
+			if (active) out << (inside ? line.replaceFirst(/\/\/\$\$ ?/, '') : line)
+			return
 		}
-		"framepilot_selftest" {
-			sourceSet sourceSets.selftest
-		}
-	}
-	runs {
-		selftest {
-			client()
-			name "Selftest"
-			source sourceSets.selftest
-			runDir project.hasProperty("sodium") ? "run-selftest-sodium" : "run-selftest"
-			vmArg "-Xmx3G"
-		}
-	}
-}
-
-dependencies {
-	// To change the versions see the gradle.properties file
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	// Fabric API. This is technically optional, but you probably want it anyway.
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-	// ./gradlew runSelftest -Psodium testet zusammen mit Sodium.
-	if (project.hasProperty("sodium")) {
-		selftestRuntimeOnly "maven.modrinth:sodium:mc26.4-0.9.4-fabric"
-	}
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-}
-
-java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
-	}
-}
-
-// configure the maven publication
-publishing {
-	publications {
-		create("mavenJava", MavenPublication) {
-			from components.java
+		switch (m[0][1]) {
+			case 'if': inside = true; active = done = matches(m[0][2]); break
+			case 'elif': active = !done && matches(m[0][2]); done |= active; break
+			case 'else': active = !done; break
+			case 'endif': inside = false; active = true; break
 		}
 	}
+	if (inside) throw new GradleException("Missing #endif in $name")
+	out.join('\n') + '\n'
+}
 
-	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+subprojects { sub ->
+	def v = gradle.ext.versions[sub.name]
+	def obfuscated = v.mc.startsWith('1.')
+	def javaVersion = obfuscated ? 21 : 25
+	def loader = obfuscated ? '0.18.4' : '0.20.1'
+	def mod = { String configuration -> obfuscated ? 'mod' + configuration.capitalize() : configuration }
+
+	apply plugin: obfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+	version = rootProject.version
+	base.archivesName = 'framepilot'
+
 	repositories {
-		// Add repositories to publish to here.
-		// Notice: This block does NOT have the same function as the block in the top level.
-		// The repositories here will be used for publishing your artifact, not for
-		// retrieving dependencies.
+		exclusiveContent {
+			forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+			filter { includeGroup 'maven.modrinth' }
+		}
+	}
+
+	sourceSets {
+		// Automatischer Test im echten Spiel, landet nicht in der fertigen Jar.
+		selftest {
+			compileClasspath += main.compileClasspath + main.output
+			runtimeClasspath += main.runtimeClasspath + main.output
+		}
+	}
+
+	['main', 'selftest'].each { set ->
+		def from = rootProject.file("src/$set/java")
+		def into = layout.buildDirectory.dir("src/$set").get().asFile
+		def task = tasks.register("preprocess${set.capitalize()}") {
+			inputs.dir(from)
+			inputs.property('mc', v.mc)
+			inputs.file(rootProject.file('build.gradle'))
+			outputs.dir(into)
+			doLast {
+				project.delete(into)
+				from.eachFileRecurse(groovy.io.FileType.FILES) {
+					def target = new File(into, from.toPath().relativize(it.toPath()).toString())
+					target.parentFile.mkdirs()
+					target.setText(preprocess(it.getText('UTF-8'), number(v.mc), it.name), 'UTF-8')
+				}
+			}
+		}
+		sourceSets[set].java.srcDirs = [files(into).builtBy(task)]
+		sourceSets[set].resources.srcDirs = [rootProject.file("src/$set/resources")]
+	}
+
+	loom {
+		mods {
+			framepilot { sourceSet sourceSets.main }
+			framepilot_selftest { sourceSet sourceSets.selftest }
+		}
+		runs {
+			selftest {
+				client()
+				name 'Selftest'
+				source sourceSets.selftest
+				runDir project.hasProperty('sodium') ? 'run-sodium' : 'run'
+				vmArg '-Xmx2G'
+				vmArg "-Dframepilot.quick=${project.hasProperty('quick')}"
+			}
+		}
+	}
+
+	dependencies {
+		minecraft "com.mojang:minecraft:$v.mc"
+		if (obfuscated) {
+			mappings loom.officialMojangMappings()
+		}
+		add(mod('implementation'), "net.fabricmc:fabric-loader:$loader")
+		add(mod('implementation'), "net.fabricmc.fabric-api:fabric-api:$v.api")
+		// ./gradlew runSelftest -Psodium testet zusammen mit Sodium.
+		if (project.hasProperty('sodium')) {
+			add(mod('runtimeOnly'), "maven.modrinth:sodium:$v.sodium")
+		}
+	}
+
+	def ends = v.range.tokenize('-')
+	def values = [version: version, java: javaVersion, loader: loader, minecraft: ">=${ends.first()} <=${ends.last()}".toString()]
+	tasks.withType(ProcessResources).configureEach {
+		inputs.properties(values)
+		filesMatching(['fabric.mod.json', '*.mixins.json']) { expand values }
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		options.release = javaVersion
+		options.encoding = 'UTF-8'
+	}
+
+	tasks.named('jar') {
+		from(rootProject.file('LICENSE')) { rename { "${it}_framepilot" } }
+	}
+
+	// The first game launch would otherwise wait at the accessibility dialog.
+	tasks.matching { it.name == 'runSelftest' }.configureEach {
+		doFirst {
+			def options = file((project.hasProperty('sodium') ? 'run-sodium' : 'run') + '/options.txt')
+			options.parentFile.mkdirs()
+			options.text = 'onboardAccessibility:false\npauseOnLostFocus:false\n'
+		}
+	}
+
+	// Several versions share one jar; the newest one of each range is released.
+	if (v.mc == ends.last()) {
+		def jarTask = tasks.named(obfuscated ? 'remapJar' : 'jar')
+		tasks.register('collectJar', Copy) {
+			from(jarTask.flatMap { it.archiveFile })
+			into(rootProject.layout.buildDirectory.dir('release'))
+			rename { "framepilot-${version}-mc${v.range}.jar" }
+		}
 	}
 }

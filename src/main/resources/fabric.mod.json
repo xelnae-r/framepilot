@@ -5,13 +5,14 @@
 	"name": "FramePilot",
 	"description": "Adaptive limits for entities, block entities and particles, plus a built-in before/after FPS benchmark. Works alongside Sodium.",
 	"license": "MIT",
+	"icon": "assets/framepilot/icon.png",
 	"environment": "client",
 	"entrypoints": { "client": ["dev.framepilot.FramePilot"] },
 	"mixins": ["framepilot.mixins.json"],
 	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.4.1",
-		"java": ">=25",
+		"fabricloader": ">=${loader}",
+		"minecraft": "${minecraft}",
+		"java": ">=${java}",
 		"fabric-api": "*"
 	},
 	"suggests": { "sodium": "*" }

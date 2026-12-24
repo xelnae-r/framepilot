@@ -1,7 +1,12 @@
 package dev.framepilot;
 
+//#if >=26.1
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
+//#else
+//$$ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
+//$$ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
+//#endif
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -9,7 +14,11 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+//#if >=26.1
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+//#else
+//$$ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+//#endif
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -24,8 +33,16 @@ public final class FramePilot implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		config = Config.load();
-		KeyMapping toggle = KeyMappingHelper.registerKeyMapping(
-			new KeyMapping("key.framepilot.toggle", InputConstants.KEY_F9, KeyMapping.Category.MISC));
+		//#if >=1.21.9
+		KeyMapping toggle = new KeyMapping("key.framepilot.toggle", InputConstants.KEY_F9, KeyMapping.Category.MISC);
+		//#else
+		//$$ KeyMapping toggle = new KeyMapping("key.framepilot.toggle", InputConstants.KEY_F9, KeyMapping.CATEGORY_MISC);
+		//#endif
+		//#if >=26.1
+		KeyMappingHelper.registerKeyMapping(toggle);
+		//#else
+		//$$ KeyBindingHelper.registerKeyBinding(toggle);
+		//#endif
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
 			while (toggle.consumeClick()) {
 				setEnabled(!config.enabled);
@@ -51,7 +68,7 @@ public final class FramePilot implements ClientModInitializer {
 				status();
 			}))))
 			.then(literal("bench").executes(c -> run(() -> {
-				if (Benchmark.start(BENCH_SECONDS, Benchmark::report)) {
+				if (Benchmark.start(BENCH_SECONDS, Benchmark.WARMUP_SECONDS, Benchmark::report)) {
 					message(Component.translatable("framepilot.bench.start", Benchmark.totalSeconds(BENCH_SECONDS)));
 				} else {
 					message(Component.translatable("framepilot.bench.running"));
@@ -80,7 +97,11 @@ public final class FramePilot implements ClientModInitializer {
 	public static void message(Component text) {
 		var player = Minecraft.getInstance().player;
 		if (player != null) {
+			//#if >=26.1
 			player.sendSystemMessage(text);
+			//#else
+			//$$ player.displayClientMessage(text, false);
+			//#endif
 		}
 	}
 

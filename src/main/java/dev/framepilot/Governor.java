@@ -1,6 +1,8 @@
 package dev.framepilot;
 
+//#if >=26.3
 import com.mojang.blaze3d.platform.Monitor;
+//#endif
 import net.minecraft.client.Minecraft;
 
 /** Scales the limits down while the game misses the target FPS and back up once there is headroom. */
@@ -44,15 +46,23 @@ public final class Governor {
 	}
 
 	private static int frameCap(Minecraft minecraft) {
+		//#if >=1.21.2
 		int cap = minecraft.getFramerateLimitTracker().getFramerateLimit();
+		//#else
+		//$$ int cap = minecraft.options.framerateLimit().get();
+		//#endif
 		if (cap >= Benchmark.UNLIMITED) {
 			cap = Integer.MAX_VALUE;
 		}
 		if (!minecraft.options.enableVsync().get()) {
 			return cap;
 		}
+		//#if >=26.3
 		Monitor monitor = minecraft.getWindow().findBestMonitor();
 		int refreshRate = monitor == null ? 0 : Math.round(monitor.currentMode().getRefreshRate());
+		//#else
+		//$$ int refreshRate = minecraft.getWindow().getRefreshRate();
+		//#endif
 		return refreshRate > 0 ? Math.min(cap, refreshRate) : cap;
 	}
 

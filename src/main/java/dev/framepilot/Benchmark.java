@@ -6,7 +6,6 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import org.jspecify.annotations.Nullable;
 
 /** Compares FPS with and without the mod in interleaved phases, so slow drift hits both sides equally. */
 public final class Benchmark {
@@ -14,9 +13,9 @@ public final class Benchmark {
 	/** The game treats a frame limit of 260 as "unlimited". */
 	static final int UNLIMITED = 260;
 	/** The game keeps getting faster for a while after loading a world, which must not count for either side. */
-	private static final int WARMUP_SECONDS = 10;
+	public static final int WARMUP_SECONDS = 10;
 	private static final long SETTLE_NS = 1_000_000_000L;
-	private static @Nullable Benchmark running;
+	private static Benchmark running;
 
 	/** Low is the average over the slowest 1% of frames. */
 	public record Side(double fps, double low, double slowestPhase, double fastestPhase) {
@@ -39,9 +38,10 @@ public final class Benchmark {
 	private final int oldLimit;
 	private final boolean oldVsync;
 	private int phase;
-	private long phaseTime = -WARMUP_SECONDS * 1_000_000_000L;
+	private long phaseTime;
 
-	private Benchmark(int phaseSeconds, Consumer<Result> callback) {
+	private Benchmark(int phaseSeconds, int warmupSeconds, Consumer<Result> callback) {
+		this.phaseTime = -warmupSeconds * 1_000_000_000L;
 		this.phaseNs = phaseSeconds * 1_000_000_000L;
 		this.callback = callback;
 		for (int i = 0; i < samples.length; i++) {
@@ -58,17 +58,17 @@ public final class Benchmark {
 		return WARMUP_SECONDS + ORDER.length * (phaseSeconds + 1);
 	}
 
-	public static boolean start(int phaseSeconds, Consumer<Result> callback) {
+	public static boolean start(int phaseSeconds, int warmupSeconds, Consumer<Result> callback) {
 		if (running != null) {
 			return false;
 		}
-		running = new Benchmark(phaseSeconds, callback);
+		running = new Benchmark(phaseSeconds, warmupSeconds, callback);
 		Governor.reset();
 		return true;
 	}
 
 	/** Overrides the enabled setting while running; null means no override. */
-	public static @Nullable Boolean override() {
+	public static Boolean override() {
 		return running == null ? null : ORDER[running.phase];
 	}
 

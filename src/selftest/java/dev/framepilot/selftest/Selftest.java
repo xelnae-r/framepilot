@@ -6,10 +6,13 @@ import dev.framepilot.Governor;
 import dev.framepilot.Limits;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+//#if >=1.21.2
 import net.minecraft.client.InactivityFpsLimit;
+//#endif
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.Difficulty;
@@ -21,7 +24,8 @@ import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /** Creates a flat world, builds a mob farm scene and runs the mod against it. Lines start with SELFTEST. */
 public final class Selftest implements ClientModInitializer {
-	private static final int PHASE_SECONDS = 3;
+	/** Checks every function but skips the long measurements. */
+	private static final boolean QUICK = Boolean.getBoolean("framepilot.quick");
 	private int step;
 	private int wait;
 	private int ticksInStep;
@@ -40,11 +44,11 @@ public final class Selftest implements ClientModInitializer {
 		}
 		// About 75 s at 20 ticks per second.
 		if (++ticksInStep > 1500) {
-			System.out.println("SELFTEST FAILED stuck in step " + step + ", screen " + mc.gui.screen());
+			System.out.println("SELFTEST FAILED stuck in step " + step + ", screen " + screen(mc));
 			mc.stop();
 			return;
 		}
-		if (step > 1 && mc.gui.screen() instanceof PauseScreen) {
+		if (step > 1 && screen(mc) instanceof PauseScreen) {
 			System.out.println("SELFTEST FAILED game was paused, pauseOnLostFocus=" + mc.options.pauseOnLostFocus);
 			mc.stop();
 			return;
@@ -54,27 +58,45 @@ public final class Selftest implements ClientModInitializer {
 		}
 		switch (step) {
 			case 0 -> {
-				if (!(mc.gui.screen() instanceof TitleScreen) || mc.gui.overlay() != null) {
+				if (!(screen(mc) instanceof TitleScreen) || loading(mc)) {
 					return;
 				}
 				mc.options.pauseOnLostFocus = false;
+				//#if >=1.21.2
 				mc.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+				//#endif
 				mc.options.renderDistance().set(8);
+				//#if >=26.1
 				var settings = new LevelSettings("selftest", GameType.CREATIVE,
 					new LevelSettings.DifficultySettings(Difficulty.NORMAL, false, false), true, WorldDataConfiguration.DEFAULT);
+				//#elif >=1.21.11
+				//$$ var settings = new LevelSettings("selftest", GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				//$$ 	new net.minecraft.world.level.gamerules.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+				//#elif >=1.21.2
+				//$$ var settings = new LevelSettings("selftest", GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				//$$ 	new net.minecraft.world.level.GameRules(WorldDataConfiguration.DEFAULT.enabledFeatures()), WorldDataConfiguration.DEFAULT);
+				//#else
+				//$$ var settings = new LevelSettings("selftest", GameType.CREATIVE, false, Difficulty.NORMAL, true,
+				//$$ 	new net.minecraft.world.level.GameRules(), WorldDataConfiguration.DEFAULT);
+				//#endif
 				mc.createWorldOpenFlows().createFreshLevel("selftest_" + System.currentTimeMillis(), settings, new WorldOptions(1L, false, false),
-					r -> r.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), mc.gui.screen());
+					r -> r.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(WorldPresets.FLAT).value().createWorldDimensions(), screen(mc));
 			}
 			case 1 -> {
-				if (mc.player == null || mc.gui.screen() != null) {
+				if (mc.player == null || screen(mc) != null) {
 					return;
 				}
 				command(mc, "tp @a 0 -60 0 0 10");
 				wait = 100;
 			}
-			case 2 -> bench("empty world", false);
+			case 2 -> {
+				if (!QUICK) {
+					bench("empty world", false);
+				}
+			}
 			case 3 -> {
 				command(mc, "gamerule minecraft:max_entity_cramming 0");
+				command(mc, "gamerule maxEntityCramming 0");
 				for (int i = 0; i < 300; i++) {
 					command(mc, "summon cow " + (i % 3) + ".5 -60 " + (10 + i / 3 % 3) + ".5 {NoAI:1b}");
 				}
@@ -135,15 +157,40 @@ public final class Selftest implements ClientModInitializer {
 
 	private void bench(String name, boolean expectGain) {
 		busy = true;
-		Benchmark.start(PHASE_SECONDS, r -> {
+		Benchmark.start(QUICK ? 1 : 3, QUICK ? 3 : Benchmark.WARMUP_SECONDS, r -> {
 			System.out.println("SELFTEST bench " + name + ": " + r + " gain=" + r.gainPercent() + "% noise=" + r.withinNoise());
 			check(name + (expectGain ? " shows a gain" : " shows no false gain"), expectGain ? !r.withinNoise() && r.gainPercent() > 0 : r.withinNoise() || Math.abs(r.gainPercent()) < 5);
 			busy = false;
 		});
 	}
 
+	private static Screen screen(Minecraft mc) {
+		//#if >=26.2
+		return mc.gui.screen();
+		//#else
+		//$$ return mc.screen;
+		//#endif
+	}
+
+	private static boolean loading(Minecraft mc) {
+		//#if >=26.2
+		return mc.gui.overlay() != null;
+		//#else
+		//$$ return mc.getOverlay() != null;
+		//#endif
+	}
+
 	private static void screenshot(Minecraft mc, String file) {
-		Screenshot.grab(mc.gameDirectory, file, mc.gameRenderer.mainRenderTarget(), 1, text -> System.out.println("SELFTEST screenshot " + text.getString()));
+		//#if >=26.2
+		var target = mc.gameRenderer.mainRenderTarget();
+		//#else
+		//$$ var target = mc.getMainRenderTarget();
+		//#endif
+		//#if >=1.21.6
+		Screenshot.grab(mc.gameDirectory, file, target, 1, text -> System.out.println("SELFTEST screenshot " + text.getString()));
+		//#else
+		//$$ Screenshot.grab(mc.gameDirectory, file, target, text -> System.out.println("SELFTEST screenshot " + text.getString()));
+		//#endif
 	}
 
 	private void check(String name, boolean ok) {

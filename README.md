@@ -1,3 +1,5 @@
+<img src="docs/logo.png" alt="FramePilot-Logo" width="128">
+
 # FramePilot
 
 Eine Fabric-Mod, die Minecraft in vollen Szenen schneller macht: Mob-Farmen, Item-Haufen, große Lager und viele Partikel. Sie ergänzt [Sodium](https://modrinth.com/mod/sodium), das sich um die Landschaft kümmert.
@@ -44,10 +46,25 @@ Das rechte Bild zeigt die stärkste Stufe der Automatik.
 
 ## Installation
 
-1. [Fabric Loader](https://fabricmc.net/use/installer/) 0.20.1 oder neuer für Minecraft 26.4.1 installieren.
-2. Die FramePilot-Jar und [Fabric API](https://modrinth.com/mod/fabric-api) in den Ordner `mods` legen. Sodium ist empfohlen, aber nicht nötig.
+1. [Fabric Loader](https://fabricmc.net/use/installer/) installieren: mindestens 0.18.4 für Minecraft 1.21.x, mindestens 0.20.1 ab 26.1.
+2. Die passende FramePilot-Jar aus den [Releases](https://github.com/xelnae-r/framepilot/releases) und [Fabric API](https://modrinth.com/mod/fabric-api) in den Ordner `mods` legen. Sodium ist empfohlen, aber nicht nötig.
 
-Versionen für Minecraft 1.21 bis 26.4 sind in Arbeit.
+### Unterstützte Versionen
+
+| Minecraft | Jar |
+|---|---|
+| 1.21, 1.21.1 | `framepilot-0.2.0-mc1.21-1.21.1.jar` |
+| 1.21.2, 1.21.3 | `framepilot-0.2.0-mc1.21.2-1.21.3.jar` |
+| 1.21.4, 1.21.5 | `framepilot-0.2.0-mc1.21.4-1.21.5.jar` |
+| 1.21.6, 1.21.7, 1.21.8 | `framepilot-0.2.0-mc1.21.6-1.21.8.jar` |
+| 1.21.9, 1.21.10 | `framepilot-0.2.0-mc1.21.9-1.21.10.jar` |
+| 1.21.11 | `framepilot-0.2.0-mc1.21.11.jar` |
+| 26.1, 26.1.1, 26.1.2 | `framepilot-0.2.0-mc26.1-26.1.2.jar` |
+| 26.2 | `framepilot-0.2.0-mc26.2.jar` |
+| 26.3 | `framepilot-0.2.0-mc26.3.jar` |
+| 26.4, 26.4.1 | `framepilot-0.2.0-mc26.4-26.4.1.jar` |
+
+Alle Versionen lassen sich bauen. Der Test im echten Spiel läuft noch, das Release 0.2.0 folgt danach. Bis dahin gibt es die Version 0.1.0 für Minecraft 26.4.1.
 
 ## Bedienung
 
@@ -69,15 +86,27 @@ Alle Grenzwerte stehen in `config/framepilot.json`.
 
 ## Selbst bauen
 
-Benötigt JDK 25.
+Benötigt JDK 25. Alle Minecraft-Versionen entstehen aus demselben Quellcode, die Liste steht in `versions.txt`.
 
 ```
-./gradlew build                  # Jar in build/libs
-./gradlew runSelftest            # Test im echten Spiel, unsichtbares Fenster
-./gradlew runSelftest -Psodium   # derselbe Test zusammen mit Sodium
+./gradlew build collectJar                     # alle Versionen, Jars in build/release
+./gradlew build collectJar -Pmc=26.4.1         # nur eine Version
+./gradlew :mc26.4.1:runSelftest -Pmc=26.4.1    # Test und Benchmark im echten Spiel, unsichtbares Fenster
+./test-versions.sh                             # Schnelltest aller Versionen, mit und ohne Sodium
+python check-ranges.py                         # prüft, dass sich Versionen eine Jar teilen dürfen
 ```
 
-Beim allerersten Selbsttest öffnet Minecraft den Dialog für Barrierefreiheit. Lege dafür vorher `run-selftest/options.txt` (mit Sodium: `run-selftest-sodium/options.txt`) mit der Zeile `onboardAccessibility:false` an.
+Mit `-Psodium` läuft der Selbsttest zusammen mit Sodium.
+
+Der Quellcode ist für die neueste Version geschrieben. Abweichungen älterer Versionen stehen auskommentiert daneben und werden beim Bauen eingesetzt:
+
+```java
+//#if >=1.21.9
+method = "tryExtractRenderState",
+//#else
+//$$ method = "render",
+//#endif
+```
 
 ## Lizenz
 
