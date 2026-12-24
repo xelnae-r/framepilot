@@ -1,0 +1,7 @@
+{
+	"required": true,
+	"package": "dev.framepilot.selftest.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["HiddenWindowMixin", "NeverShowWindowMixin"],
+	"injectors": { "defaultRequire": 1 }
+}

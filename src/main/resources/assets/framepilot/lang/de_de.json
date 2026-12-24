@@ -1,0 +1,13 @@
+{
+	"key.framepilot.toggle": "FramePilot an/aus",
+	"framepilot.on": "FramePilot: an",
+	"framepilot.off": "FramePilot: aus",
+	"framepilot.status": "%s FPS (Ziel %s), Qualität %s%%, ausgeblendet: %s Entities, %s Blockobjekte, insgesamt %s Partikel ausgelassen",
+	"framepilot.bench.start": "Benchmark läuft %s s. Bitte stillstehen und keine Menüs öffnen.",
+	"framepilot.bench.running": "Es läuft schon ein Benchmark.",
+	"framepilot.bench.cancelled": "Benchmark abgebrochen.",
+	"framepilot.bench.off": "Ohne FramePilot: %s FPS, langsamste 1%%: %s FPS",
+	"framepilot.bench.on": "Mit FramePilot: %s FPS, langsamste 1%%: %s FPS",
+	"framepilot.bench.gain": "Unterschied: %s%%",
+	"framepilot.bench.noise": "Unterschied: %s%%, das liegt im Bereich der Messschwankung."
+}
